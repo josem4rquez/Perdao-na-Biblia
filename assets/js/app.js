@@ -334,19 +334,80 @@
     }
   }
 
-  function alfaRotulo(n, foco) {
-    if (foco && (n === foco || foco.vizinhos.has(n.id))) return 1;
-    if (estado.selecionado === n) return 1;
-    // O rótulo aparece conforme o tamanho do nó na tela: os maiores primeiro.
-    var px = n.r * cam.k;
-    var a;
-    if (estado.local && visiveis.length <= 60) a = 1;
-    else if (n.tipo === 'livro' || n.tipo === 'tema' || n.tipo === 'pessoa') a = (px - 4.4) / 2.2;
-    else if (n.tipo === 'historia') a = (px - 6) / 2;
-    else a = (px - 6.6) / 2;
-    a = Math.max(0, Math.min(1, a));
-    if (foco) a *= 0.18;
-    return a;
+  // Rótulos. Cada um é desenhado inteiro e com opacidade cheia, ou não é desenhado:
+  // assim o contraste com o fundo é sempre o da cor do texto (sem meia transparência).
+  // Prioridade: o ponto aberto; com destaque, o ponto destacado e os vizinhos dele (e só eles);
+  // sem destaque, temas, pessoas e livros, dos que têm mais ligações para os que têm menos,
+  // depois histórias e versículos quando o zoom os deixa grandes o bastante.
+  // Um rótulo só entra se couber inteiro na área livre do grafo (fora do painel ou da folha,
+  // da legenda, do zoom, das gavetas, da faixa e da dica) sem cobrir um rótulo já posto.
+  var FONTES_ROTULO = { versiculo: [600, 12], historia: [700, 12.5], livro: [700, 13], tema: [700, 13], pessoa: [700, 13] };
+  var ORDEM_TIPO_ROTULO = { tema: 0, pessoa: 0, livro: 0, historia: 1, versiculo: 2 };
+  var ordemRotulos = nos.slice().sort(function (a, b) {
+    return ORDEM_TIPO_ROTULO[a.tipo] - ORDEM_TIPO_ROTULO[b.tipo] || b.vizinhos.size - a.vizinhos.size || a.ordem - b.ordem;
+  });
+  var largurasRotulo = new Map();
+  function fonteRotulo(n) { var f = FONTES_ROTULO[n.tipo]; return f[0] + ' ' + f[1] + 'px ' + FONTE_UI; }
+  function larguraRotulo(n) {
+    if (!largurasRotulo.has(n.id)) { ctx.font = fonteRotulo(n); largurasRotulo.set(n.id, ctx.measureText(n.rotulo).width); }
+    return largurasRotulo.get(n.id);
+  }
+  // Histórias e versículos só ganham rótulo quando o ponto fica grande o bastante na tela.
+  function rotuloPeloZoom(n) {
+    if (n.tipo === 'historia') return n.r * cam.k >= 7;
+    if (n.tipo === 'versiculo') return n.r * cam.k >= 7.6;
+    return true;
+  }
+  function cruzaCaixa(a, b) { return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1; }
+  // Área do canvas livre para rótulos e o que a cobre, em coordenadas do canvas.
+  function areaRotulos() {
+    var c = canvas.getBoundingClientRect();
+    var livre = { x0: 3, y0: 3, x1: c.width - 3, y1: c.height - 3 };
+    if (!painel.hidden) {
+      var r = painel.getBoundingClientRect();
+      if (mmCelular.matches) livre.y1 = Math.min(livre.y1, r.top - c.top - 3);
+      else livre.x1 = Math.min(livre.x1, r.left - c.left - 3);
+    }
+    var cobre = [];
+    var add = function (el) {
+      if (!el || el.hidden || el.closest('[hidden]')) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      cobre.push({ x0: r.left - c.left - 2, y0: r.top - c.top - 2, x1: r.right - c.left + 2, y1: r.bottom - c.top + 2 });
+    };
+    document.querySelectorAll('#legenda button, .zoom .botao').forEach(add);
+    ['faixa-local', 'dica', 'vazio', 'filtros', 'lista', 'resultados'].forEach(function (id) { add($(id)); });
+    return { livre: livre, cobre: cobre };
+  }
+  function porRotulos(foco) {
+    var k = cam.k;
+    var area = areaRotulos();
+    var ocupado = area.cobre;
+    var postos = [];
+    var vistos = new Set();
+    function por(n, destaque) {
+      if (!n || vistos.has(n.id) || !visivel.has(n.id)) return;
+      vistos.add(n.id);
+      var w = larguraRotulo(n);
+      var alto = FONTES_ROTULO[n.tipo][1];
+      var x = n.x * k + cam.x;
+      var y = (n.y + n.r) * k + cam.y + (TIPOS[n.tipo].forma === 'anel' ? 7 : 4);
+      var caixa = { x0: x - w / 2 - 2, y0: y - 1, x1: x + w / 2 + 2, y1: y + alto + 2 };
+      var l = area.livre;
+      if (caixa.x0 < l.x0 || caixa.x1 > l.x1 || caixa.y0 < l.y0 || caixa.y1 > l.y1) return;
+      for (var i = 0; i < ocupado.length; i++) if (cruzaCaixa(caixa, ocupado[i])) return;
+      ocupado.push(caixa);
+      postos.push({ n: n, x: x, y: y, destaque: destaque });
+    }
+    por(estado.selecionado, true);
+    if (foco) {
+      por(foco, true);
+      ordemRotulos.forEach(function (n) { if (foco.vizinhos.has(n.id)) por(n, true); });
+    } else {
+      var todos = estado.local && visiveis.length <= 60;
+      ordemRotulos.forEach(function (n) { if (todos || rotuloPeloZoom(n)) por(n, false); });
+    }
+    return postos;
   }
 
   function desenhar() {
@@ -426,31 +487,20 @@
       ctx.stroke();
     });
 
-    // Rótulos, em pixels de tela.
+    // Rótulos, em pixels de tela, com opacidade cheia (veja porRotulos).
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.lineJoin = 'round';
-    var fontes = {
-      versiculo: '600 12px ' + FONTE_UI, historia: '700 12.5px ' + FONTE_UI,
-      livro: '700 13px ' + FONTE_UI, tema: '700 13px ' + FONTE_UI, pessoa: '700 13px ' + FONTE_UI
-    };
-    visiveis.forEach(function (n) {
-      var a = alfaRotulo(n, foco);
-      if (a < 0.03) return;
-      var sx = n.x * k + cam.x;
-      var sy = (n.y + n.r) * k + cam.y + (TIPOS[n.tipo].forma === 'anel' ? 7 : 4);
-      if (sx < -150 || sx > largura + 150 || sy < -30 || sy > altura + 30) return;
-      ctx.globalAlpha = a;
-      ctx.font = fontes[n.tipo];
+    ctx.globalAlpha = 1;
+    porRotulos(foco).forEach(function (r) {
+      ctx.font = fonteRotulo(r.n);
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = cores.fundo;
-      ctx.strokeText(n.rotulo, sx, sy);
-      ctx.fillStyle = n.tipo === 'versiculo' ? cores.tinta2 : cores.tinta;
-      if (foco && (n === foco || foco.vizinhos.has(n.id))) ctx.fillStyle = cores.tinta;
-      ctx.fillText(n.rotulo, sx, sy);
+      ctx.strokeText(r.n.rotulo, r.x, r.y);
+      ctx.fillStyle = r.n.tipo === 'versiculo' && !r.destaque ? cores.tinta2 : cores.tinta;
+      ctx.fillText(r.n.rotulo, r.x, r.y);
     });
-    ctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------------------------------
@@ -635,6 +685,7 @@
     var d = $('dica');
     if (!d.hidden) {
       d.hidden = true;
+      pedirDesenho();
       try { localStorage.setItem('perdao-dica', '1'); } catch (e) { /* sem armazenamento */ }
     }
   }
@@ -1187,6 +1238,7 @@
     if (mmCelular.matches && !painel.hidden) fecharPainel(false);
     var g = $(nome);
     g.hidden = false;
+    pedirDesenho();
     $(botaoGaveta[nome]).setAttribute('aria-expanded', 'true');
     var alvo = nome === 'lista' ? $('titulo-lista') : g.querySelector('input, select');
     if (nome === 'lista') { $('titulo-lista').setAttribute('tabindex', '-1'); }
@@ -1196,6 +1248,7 @@
     var g = $(nome);
     if (g.hidden) return;
     g.hidden = true;
+    pedirDesenho();
     var b = $(botaoGaveta[nome]);
     b.setAttribute('aria-expanded', 'false');
     if (restaurar !== false) b.focus();
@@ -1340,12 +1393,14 @@
       resultados.appendChild(li);
     });
     resultados.hidden = false;
+    pedirDesenho();
     busca.setAttribute('aria-expanded', 'true');
     busca.setAttribute('aria-activedescendant', ativo >= 0 ? 'res-' + ativo : '');
     anunciar(achados.length ? achados.length + (achados.length === 1 ? ' resultado.' : ' resultados.') : 'Nenhum resultado.');
   }
   function fecharResultados() {
     resultados.hidden = true;
+    pedirDesenho();
     busca.setAttribute('aria-expanded', 'false');
     busca.removeAttribute('aria-activedescendant');
   }
@@ -1471,7 +1526,8 @@
   aquecer(sim.alpha());
   if (window.ResizeObserver) new ResizeObserver(function () { redimensionar(); }).observe(palco);
   else window.addEventListener('resize', redimensionar);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(pedirDesenho);
+  // As larguras dos rótulos são medidas de novo quando a fonte termina de carregar.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { largurasRotulo.clear(); pedirDesenho(); });
   mmReduz.addEventListener && mmReduz.addEventListener('change', function () { aquecer(Math.max(sim.alpha(), 0.1)); });
   if (location.hash.length > 1) { pendenteOpcoes = { focar: false }; aoMudarHash(); }
 
