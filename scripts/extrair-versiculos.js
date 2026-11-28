@@ -52,7 +52,10 @@ function main() {
   ].join('\n');
   const corpo = 'window.PERDAO = window.PERDAO || {};\nwindow.PERDAO.versiculos = [\n' +
     achados.map((a) => '  ' + JSON.stringify(a)).join(',\n') + '\n];\n' +
-    `window.PERDAO.fonteSha256 = ${JSON.stringify(sha256)};\n`;
+    `window.PERDAO.fonteSha256 = ${JSON.stringify(sha256)};\n` +
+    `window.PERDAO.regex = ${JSON.stringify(REGEX_FONTE)};\n` +
+    '// [slug, abreviação, nome, testamento], na ordem da fonte (o campo "l" de cada versículo).\n' +
+    'window.PERDAO.livros = [\n' + LIVROS.map((l) => '  ' + JSON.stringify(l)).join(',\n') + '\n];\n';
   fs.mkdirSync(path.dirname(saida), { recursive: true });
   fs.writeFileSync(saida, cabecalho + '\n' + corpo, 'utf8');
 
