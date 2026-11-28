@@ -1263,10 +1263,30 @@
     return -1;
   }
 
+  // Livro sem capítulo ("1 jo", "2 sm", "lucas", "jó"): só o nome exato, por extenso ou abreviado,
+  // sem completar prefixo, para "jos" ou "ma" continuarem na busca por palavra.
+  function livroExato(token) {
+    var cru = token.toLowerCase().replace(/\s+/g, '');
+    if (cru === 'jó' || cru === 'job') return iJo;
+    var n = normalizar(cru);
+    return n in mapaLivros ? mapaLivros[n] : -1;
+  }
+
   function buscar(q) {
     q = q.trim();
     if (!q) return { itens: [], nota: '' };
     var m = q.match(/^([1-3]?\s*[a-zA-ZÀ-ÿ]+)\.?\s*(\d+)?(?:\s*[:.,\s]\s*(\d+))?\s*$/);
+    if (m && !m[2]) {
+      var lv = livroExato(m[1]);
+      if (lv >= 0) {
+        // O livro e as passagens dele, sem os resultados que só casam com pedaços da busca.
+        // Um ponto com o mesmo nome (ex.: a pessoa Oseias) entra no fim.
+        var doLivro = nos.filter(function (n) { return n.l === lv; }).sort(function (a, b) { return a.ordem - b.ordem; });
+        var mesmoNome = nos.filter(function (n) { return n.l !== lv && normalizar(n.rotulo) === normalizar(q); });
+        var lista = doLivro.concat(mesmoNome);
+        return { itens: lista.slice(0, 30), nota: lista.length ? '' : LIVROS[lv][2] + ' não tem passagens sobre perdão neste grafo.' };
+      }
+    }
     if (m && m[2]) {
       var l = acharLivro(m[1]);
       if (l >= 0) {
