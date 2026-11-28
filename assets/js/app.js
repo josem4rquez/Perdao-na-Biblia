@@ -1222,7 +1222,7 @@
       var ul = el('ul');
       doTipo.forEach(function (n) {
         var a = el('a', { href: '#' + n.id }, [
-          el('span', { classe: 'l-nome', texto: n.tipo === 'versiculo' ? n.titulo : n.titulo }),
+          el('span', { classe: 'l-nome', texto: n.titulo }),
           el('span', { classe: 'l-trecho', texto: trecho(n, 90) })
         ]);
         ul.appendChild(el('li', { 'data-tipo': t, 'data-id': n.id }, [a]));
@@ -1255,7 +1255,7 @@
     if (cru === 'jó' || cru === 'job') return iJo;
     var n = normalizar(cru);
     if (n in mapaLivros) return mapaLivros[n];
-    if (n.replace(/^(\d)/, '$1').length >= 3) {
+    if (n.length >= 3) {
       for (var i = 0; i < LIVROS.length; i++) {
         if (normalizar(LIVROS[i][2]).replace(/\s+/g, '').indexOf(n) === 0) return i;
       }
@@ -1312,7 +1312,7 @@
     achados.forEach(function (n, i) {
       var li = el('li', { id: 'res-' + i, role: 'option', 'aria-selected': i === ativo ? 'true' : 'false', 'data-i': String(i) }, [
         ponto(n.tipo),
-        el('span', { classe: 'r-titulo', texto: (n.tipo === 'versiculo' ? n.titulo : n.titulo) + (n.tipo !== 'versiculo' ? ' · ' + TIPOS[n.tipo].nome : '') }),
+        el('span', { classe: 'r-titulo', texto: n.titulo + (n.tipo !== 'versiculo' ? ' · ' + TIPOS[n.tipo].nome : '') }),
         el('span', { classe: 'r-trecho', texto: trecho(n, 120) })
       ]);
       li.addEventListener('mousedown', function (e) { e.preventDefault(); });
