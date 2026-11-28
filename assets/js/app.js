@@ -1026,10 +1026,17 @@
     pedirDesenho();
   }
 
+  // Um # malformado (ex.: "#%" ou "#%E0%A4%A") faz decodeURIComponent lançar URIError.
+  // Ele é ignorado, na carga e na troca de #, para a página terminar de iniciar.
+  function idDoHash() {
+    try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return null; }
+  }
+
   function aoMudarHash() {
-    var id = decodeURIComponent(location.hash.slice(1));
+    var id = idDoHash();
     var opcoes = pendenteOpcoes || {};
     pendenteOpcoes = null;
+    if (id === null) return;
     if (!id) { fecharPainel(false); return; }
     if (id === 'lista') { abrirGaveta('lista'); return; }
     var n = porId[id];
