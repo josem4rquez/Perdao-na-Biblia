@@ -69,6 +69,7 @@ node scripts/conferir.js /caminho/para/nvi.json
 
 ## Rodar localmente
 
+- **Com npm:** na raiz do projeto, rode `npm run dev` e abra `http://127.0.0.1:8000/`. O comando usa Python 3 e dispensa `npm install`.
 - **Sem servidor:** dê dois cliques no `index.html`. Tudo funciona por `file://`.
 - **Como no GitHub Pages (subcaminho):** na pasta **acima** do repositório, rode `python -m http.server 8000` e abra `http://localhost:8000/Perdao-na-Biblia/`.
 
