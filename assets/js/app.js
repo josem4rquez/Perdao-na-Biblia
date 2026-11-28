@@ -243,17 +243,26 @@
     pedirDesenho();
   }
 
+  // Borda do painel no canvas: o topo da folha (celular) ou o lado esquerdo do painel (desktop).
+  // Vale o mais restritivo entre a posição real (com o arrasto da alça) e a final (sem a animação
+  // de entrada). O enquadramento (areaUtil) e os rótulos (areaRotulos) usam este mesmo limite.
+  function bordaPainel() {
+    var p = $('painel');
+    if (p.hidden) return null;
+    var c = canvas.getBoundingClientRect(), r = p.getBoundingClientRect();
+    var t = getComputedStyle(p).transform;
+    var m = t && t !== 'none' ? new DOMMatrixReadOnly(t) : null;
+    if (mmCelular.matches) { var y = r.top - c.top; return { y: Math.min(y, y - (m ? m.m42 : 0)) }; }
+    var x = r.left - c.left;
+    return { x: Math.min(x, x - (m ? m.m41 : 0)) };
+  }
+
   // Área do palco que não fica coberta pelo painel.
   function areaUtil() {
     var a = { x0: 0, y0: 0, x1: largura, y1: altura };
-    var painel = $('painel');
-    if (!painel.hidden) {
-      if (mmCelular.matches) {
-        a.y1 = Math.max(120, altura - painel.getBoundingClientRect().height + (document.querySelector('.rodape').getBoundingClientRect().height));
-      } else {
-        a.x1 = Math.max(160, largura - painel.getBoundingClientRect().width);
-      }
-    }
+    var b = bordaPainel();
+    if (b && b.y !== undefined) a.y1 = Math.min(a.y1, b.y);
+    else if (b) a.x1 = Math.min(a.x1, b.x);
     return a;
   }
 
@@ -401,11 +410,9 @@
   function areaRotulos() {
     var c = canvas.getBoundingClientRect();
     var livre = { x0: 3, y0: 3, x1: c.width - 3, y1: c.height - 3 };
-    if (!painel.hidden) {
-      var r = painel.getBoundingClientRect();
-      if (mmCelular.matches) livre.y1 = Math.min(livre.y1, r.top - c.top - 3);
-      else livre.x1 = Math.min(livre.x1, r.left - c.left - 3);
-    }
+    var borda = bordaPainel();
+    if (borda && borda.y !== undefined) livre.y1 = Math.min(livre.y1, borda.y - 3);
+    else if (borda) livre.x1 = Math.min(livre.x1, borda.x - 3);
     var cobre = [];
     var add = function (el) {
       if (!el || el.hidden || el.closest('[hidden]')) return;
@@ -1040,8 +1047,8 @@
     var btMostrar = el('button', { type: 'button', classe: 'botao' }, ['Mostrar no grafo']);
     btMostrar.addEventListener('click', function () {
       assumirCamera();
-      centralizar(n, 1.7, true);
       if (mmCelular.matches) painel.classList.remove('expandido');
+      centralizar(n, 1.7, true);
     });
     acoes.appendChild(btLocal);
     acoes.appendChild(btMostrar);
@@ -1173,6 +1180,7 @@
       if (!ini.moveu && Math.abs(dy) < 8) return;
       ini.moveu = true;
       painel.style.transform = 'translateY(' + Math.max(dy, -40) + 'px)';
+      pedirDesenho();
     });
     function soltar(e) {
       if (!ini || e.pointerId !== ini.id) return;
@@ -1192,6 +1200,7 @@
       }
       bt.dataset.ignorarClique = '1';
       setTimeout(function () { delete bt.dataset.ignorarClique; }, 50);
+      pedirDesenho();
     }
     alca.addEventListener('pointerup', soltar);
     alca.addEventListener('pointercancel', soltar);
@@ -1201,7 +1210,11 @@
       painel.classList.toggle('expandido', exp);
       bt.setAttribute('aria-expanded', exp ? 'true' : 'false');
       bt.setAttribute('aria-label', exp ? 'Reduzir o painel' : 'Expandir o painel');
+      pedirDesenho();
     });
+    // Ao fim da volta da folha (transição) ou da entrada (animação), os rótulos são refeitos.
+    painel.addEventListener('transitionend', pedirDesenho);
+    painel.addEventListener('animationend', pedirDesenho);
   })();
 
   // ---------------------------------------------------------------------------
