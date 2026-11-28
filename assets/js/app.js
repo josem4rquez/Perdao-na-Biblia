@@ -182,7 +182,8 @@
     selecionado: null,     // nó com o painel aberto
     hover: null,           // nó sob o mouse
     toque: null,           // nó destacado pelo primeiro toque
-    seguir: null,          // celular: nó aberto que a câmera acompanha enquanto o layout assenta
+    seguir: null,          // nó aberto que a câmera acompanha enquanto o layout assenta
+    cameraDoUsuario: false, // o usuário mexeu na câmera desde que abriu o ponto
     usuarioMexeu: false
   };
   var visiveis = nos.slice();
@@ -211,6 +212,7 @@
     ORDEM_TIPOS.forEach(function (t) { cores.tipo[t] = v(TIPOS[t].cor); });
   }
 
+  var eraCelular = mmCelular.matches;
   function redimensionar() {
     var r = palco.getBoundingClientRect();
     largura = Math.max(1, Math.round(r.width));
@@ -218,14 +220,26 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     canvas.width = Math.round(largura * dpr);
     canvas.height = Math.round(altura * dpr);
+    var cruzou = mmCelular.matches !== eraCelular;
+    eraCelular = mmCelular.matches;
+    var aberto = estado.selecionado && painel && !painel.hidden ? estado.selecionado : null;
+    var virou = false;
     var agoraEmPe = largura < altura;
     if (agoraEmPe !== emPe && typeof orientarForcas === 'function') {
       emPe = agoraEmPe;
+      virou = true;
       orientarForcas();
-      estado.usuarioMexeu = false;
+      if (!aberto) estado.usuarioMexeu = false;
       aquecer(0.6);
     }
-    if (!estado.usuarioMexeu) ajustarTela(false);
+    if (aberto && (cruzou || virou)) {
+      // Breakpoint ou giro com um ponto aberto: o painel ou o layout mudou de lugar.
+      // Se o usuário não mexeu na câmera desde que abriu o ponto, ela o reenquadra na nova área
+      // e o acompanha até o layout assentar; se mexeu, a câmera fica onde ele a deixou.
+      if (animCam) { cancelAnimationFrame(animCam); animCam = null; }
+      estado.seguir = estado.cameraDoUsuario ? null : aberto;
+      if (estado.seguir) moverCamera(alvoSeguir(aberto), false);
+    } else if (!estado.usuarioMexeu) ajustarTela(false);
     pedirDesenho();
   }
 
@@ -275,7 +289,23 @@
     return alvoAjuste(grupo, n.tipo === 'versiculo' ? 1.8 : 1.1);
   }
 
+  // Alvo do acompanhamento: no celular, o ponto e os vizinhos acima da folha; no desktop,
+  // o ponto no centro da área livre, com o zoom atual.
+  function alvoSeguir(n) {
+    if (mmCelular.matches) return alvoSelecao(n);
+    var a = areaUtil();
+    return { k: cam.k, x: (a.x0 + a.x1) / 2 - n.x * cam.k, y: (a.y0 + a.y1) / 2 - n.y * cam.k };
+  }
+
   var animCam = null;
+  // O usuário assumiu a câmera (toque, pinça, arrasto, roda, botões, setas ou teclas):
+  // a animação em curso e o acompanhamento param na hora, e a câmera fica com ele.
+  function assumirCamera() {
+    if (animCam) { cancelAnimationFrame(animCam); animCam = null; }
+    estado.seguir = null;
+    estado.cameraDoUsuario = true;
+    estado.usuarioMexeu = true;
+  }
   function moverCamera(alvo, animar) {
     if (animCam) { cancelAnimationFrame(animCam); animCam = null; }
     if (!animar || mmReduz.matches) {
@@ -552,13 +582,13 @@
     var podeAjustar = !estado.usuarioMexeu && (!estado.selecionado || estado.local);
     var seguindo = estado.seguir && estado.seguir === estado.selecionado;
     if ((podeAjustar || seguindo) && !animCam && ticksDesdeReinicio % 12 === 0 && sim.alpha() > 0.02) {
-      var alvo = seguindo ? alvoSelecao(estado.seguir) : alvoAjuste();
+      var alvo = seguindo ? alvoSeguir(estado.seguir) : alvoAjuste();
       cam.k += (alvo.k - cam.k) * 0.25; cam.x += (alvo.x - cam.x) * 0.25; cam.y += (alvo.y - cam.y) * 0.25;
     }
     desenhar();
     if (sim.alpha() < sim.alphaMin() && !arrasteNo) {
       simRodando = false;
-      if (seguindo) moverCamera(alvoSelecao(estado.seguir), true);
+      if (seguindo) moverCamera(alvoSeguir(estado.seguir), true);
       else if (!estado.usuarioMexeu && (!estado.selecionado || estado.local)) ajustarTela(true);
       return;
     }
@@ -821,9 +851,10 @@
   }
 
   // Qualquer gesto no grafo devolve a câmera ao usuário (para de acompanhar o nó aberto).
-  canvas.addEventListener('pointerdown', function () { estado.seguir = null; });
+  canvas.addEventListener('pointerdown', assumirCamera);
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
+    assumirCamera();
     var p = pontoLocal(e);
     var escala = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 1 : 0.0016;
     var fator = Math.exp(-e.deltaY * escala * (e.ctrlKey ? 3 : 1));
@@ -834,7 +865,7 @@
 
   // Botões de zoom (caminho sem gesto).
   function zoomCentro(f) {
-    estado.seguir = null;
+    assumirCamera();
     var a = areaUtil();
     estado.usuarioMexeu = true;
     var cx = (a.x0 + a.x1) / 2, cy = (a.y0 + a.y1) / 2;
@@ -844,7 +875,7 @@
   }
   $('bt-aproximar').addEventListener('click', function () { zoomCentro(1.5); });
   $('bt-afastar').addEventListener('click', function () { zoomCentro(1 / 1.5); });
-  $('bt-ajustar').addEventListener('click', function () { estado.seguir = null; estado.usuarioMexeu = false; ajustarTela(true); });
+  $('bt-ajustar').addEventListener('click', function () { assumirCamera(); estado.usuarioMexeu = false; ajustarTela(true); });
 
   // ---------------------------------------------------------------------------
   // 8. Painel do nó
@@ -1008,8 +1039,7 @@
     });
     var btMostrar = el('button', { type: 'button', classe: 'botao' }, ['Mostrar no grafo']);
     btMostrar.addEventListener('click', function () {
-      estado.seguir = null;
-      estado.usuarioMexeu = true;
+      assumirCamera();
       centralizar(n, 1.7, true);
       if (mmCelular.matches) painel.classList.remove('expandido');
     });
@@ -1076,9 +1106,12 @@
     }
     estado.selecionado = n;
     estado.toque = null;
+    estado.cameraDoUsuario = false;
     if (mmCelular.matches) { fecharGaveta('filtros', false); fecharGaveta('lista', false); }
     abrirPainel(n, opcoes.focar !== false);
     requestAnimationFrame(function () {
+      // Se o usuário mexeu na câmera entre a seleção e este quadro, a câmera fica com ele.
+      if (estado.cameraDoUsuario || estado.selecionado !== n) return;
       if (mmCelular.matches) {
         // Celular: a folha cobre o pé do grafo. Enquadra o ponto e os vizinhos diretos
         // na área acima dela, por qualquer caminho de abertura (#, busca, lista ou toque).
@@ -1522,13 +1555,12 @@
     var passo = 80;
     var mov = { ArrowLeft: [passo, 0], ArrowRight: [-passo, 0], ArrowUp: [0, passo], ArrowDown: [0, -passo] }[e.key];
     if (mov) {
-      estado.seguir = null;
       e.preventDefault();
-      estado.usuarioMexeu = true;
+      assumirCamera();
       moverCamera({ k: cam.k, x: cam.x + mov[0], y: cam.y + mov[1] }, true);
     } else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomCentro(1.5); }
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomCentro(1 / 1.5); }
-    else if (e.key === '0') { e.preventDefault(); estado.usuarioMexeu = false; ajustarTela(true); }
+    else if (e.key === '0') { e.preventDefault(); assumirCamera(); estado.usuarioMexeu = false; ajustarTela(true); }
   });
 
   $('bt-dica').addEventListener('click', esconderDica);
