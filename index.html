@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Perdão na Bíblia — grafo das passagens</title>
+  <meta name="description" content="Grafo interativo com os 139 versículos da NVI que falam de perdão e 13 histórias de perdão, ligados por livro, tema, pessoa e passagem.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#151515">
+  <script>
+    // Tema antes da pintura: preferência salva, senão a do sistema.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('perdao-tema'); } catch (e) {}
+      if (t !== 'claro' && t !== 'escuro') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
+      }
+      document.documentElement.setAttribute('data-tema', t);
+    })();
+  </script>
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/estilo.css">
+</head>
+<body>
+  <a class="pular" href="#lista">Pular para a lista de todos os pontos</a>
+
+  <header class="barra">
+    <div class="marca">
+      <h1>Perdão na Bíblia</h1>
+      <p class="subtitulo" id="subtitulo">Versículos da NVI e histórias de perdão, ligados por livro, tema, pessoa e passagem.</p>
+    </div>
+
+    <div class="busca" role="search">
+      <label class="visualmente-oculto" for="busca">Buscar por referência ou palavra</label>
+      <svg class="busca-icone" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="busca" type="search" autocomplete="off" spellcheck="false" placeholder="Mt 6:14, dívida, José…"
+             role="combobox" aria-expanded="false" aria-controls="resultados" aria-autocomplete="list" aria-describedby="busca-dica">
+      <span id="busca-dica" class="visualmente-oculto">Digite uma referência, como Mateus 6:14, ou uma palavra. Use as setas para escolher e Enter para abrir.</span>
+      <ul id="resultados" class="resultados" role="listbox" aria-label="Resultados da busca" hidden></ul>
+    </div>
+
+    <nav class="acoes" aria-label="Ferramentas">
+      <button type="button" class="botao" id="bt-filtros" aria-expanded="false" aria-controls="filtros">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M3 5h14M6 10h8M9 15h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="rotulo-botao">Filtros</span><span class="selo" id="selo-filtros" hidden></span>
+      </button>
+      <button type="button" class="botao" id="bt-lista" aria-expanded="false" aria-controls="lista">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M7 5h10M7 10h10M7 15h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="3.5" cy="5" r="1.2" fill="currentColor"/><circle cx="3.5" cy="10" r="1.2" fill="currentColor"/><circle cx="3.5" cy="15" r="1.2" fill="currentColor"/></svg>
+        <span class="rotulo-botao">Lista</span>
+      </button>
+      <button type="button" class="botao" id="bt-tema" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
+        <span class="rotulo-botao" id="rotulo-tema">Tema claro</span>
+      </button>
+      <button type="button" class="botao" id="bt-sobre" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.1" fill="currentColor"/></svg>
+        <span class="rotulo-botao">Sobre</span>
+      </button>
+    </nav>
+  </header>
+
+  <main id="principal">
+    <div class="palco" id="palco">
+      <canvas id="grafo" aria-hidden="true"></canvas>
+      <p class="aviso-sem-js" id="aviso-carregando">Carregando o grafo… Este site precisa de JavaScript.</p>
+
+      <div class="faixa-local" id="faixa-local" hidden>
+        <p><span class="visualmente-oculto">Mostrando o </span>Grafo local de <strong id="local-nome"></strong></p>
+        <div class="grupo-profundidade" role="group" aria-label="Profundidade do grafo local">
+          <span aria-hidden="true">Profundidade</span>
+          <button type="button" class="botao-seg" data-prof="1" aria-pressed="true">1</button>
+          <button type="button" class="botao-seg" data-prof="2" aria-pressed="false">2</button>
+          <button type="button" class="botao-seg" data-prof="3" aria-pressed="false">3</button>
+        </div>
+        <button type="button" class="botao botao-texto" id="bt-sair-local">Ver o grafo todo</button>
+      </div>
+
+      <div class="vazio" id="vazio" hidden>
+        <p>Nenhum ponto com esses filtros.</p>
+        <button type="button" class="botao" id="bt-limpar-vazio">Limpar filtros</button>
+      </div>
+
+      <section class="legenda" aria-labelledby="titulo-legenda">
+        <h2 id="titulo-legenda" class="visualmente-oculto">Legenda e tipos visíveis</h2>
+        <ul id="legenda"></ul>
+      </section>
+
+      <div class="zoom" role="group" aria-label="Zoom do grafo">
+        <button type="button" class="botao botao-icone" id="bt-aproximar" aria-label="Aproximar">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="botao botao-icone" id="bt-afastar" aria-label="Afastar">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="botao botao-icone" id="bt-ajustar" aria-label="Mostrar o grafo inteiro">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <p class="dica" id="dica" hidden>
+        <span class="dica-mouse">Arraste para mover, use a roda para aproximar e passe o mouse num ponto para ver as ligações. Clique para abrir.</span>
+        <span class="dica-toque">Arraste para mover e use a pinça para aproximar. Toque num ponto para ver as ligações e toque de novo para abrir.</span>
+        <button type="button" class="botao-texto" id="bt-dica">Entendi</button>
+      </p>
+    </div>
+
+    <section class="painel" id="painel" aria-labelledby="painel-titulo" hidden>
+      <div class="painel-alca" id="painel-alca">
+        <button type="button" class="alca" id="bt-alca" aria-label="Expandir o painel" aria-expanded="false"><span aria-hidden="true"></span></button>
+      </div>
+      <div class="painel-topo">
+        <p class="painel-tipo" id="painel-tipo"></p>
+        <button type="button" class="botao botao-icone" id="bt-fechar" aria-label="Fechar o painel">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="painel-corpo" id="painel-corpo">
+        <h2 id="painel-titulo" tabindex="-1"></h2>
+        <div id="painel-conteudo"></div>
+      </div>
+    </section>
+
+    <section class="gaveta" id="filtros" aria-labelledby="titulo-filtros" hidden>
+      <div class="gaveta-topo">
+        <h2 id="titulo-filtros">Filtros</h2>
+        <button type="button" class="botao botao-icone" data-fechar="filtros" aria-label="Fechar os filtros">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <fieldset>
+        <legend>Testamento</legend>
+        <label class="opcao"><input type="checkbox" name="testamento" value="AT" checked> Antigo Testamento</label>
+        <label class="opcao"><input type="checkbox" name="testamento" value="NT" checked> Novo Testamento</label>
+      </fieldset>
+      <fieldset>
+        <legend>Tipos de ponto</legend>
+        <div id="filtro-tipos"></div>
+      </fieldset>
+      <div class="campo">
+        <label for="filtro-tema">Tema</label>
+        <select id="filtro-tema"><option value="">Todos os temas</option></select>
+      </div>
+      <p class="contagem" id="contagem" role="status"></p>
+      <button type="button" class="botao" id="bt-limpar">Limpar filtros</button>
+    </section>
+
+    <section class="gaveta gaveta-lista" id="lista" aria-labelledby="titulo-lista" tabindex="-1" hidden>
+      <div class="gaveta-topo">
+        <h2 id="titulo-lista">Todos os pontos</h2>
+        <button type="button" class="botao botao-icone" data-fechar="lista" aria-label="Fechar a lista">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <p class="lista-intro">A mesma informação do grafo, em texto. Cada item abre o painel com o texto, os links e os backlinks.</p>
+      <div id="lista-conteudo"></div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p id="aviso-nvi">Texto bíblico: Bíblia Sagrada, Nova Versão Internacional®, NVI®. Copyright © 1993, 2000 por Biblica, Inc.® Usado com permissão. Todos os direitos reservados mundialmente.</p>
+  </footer>
+
+  <dialog id="sobre" aria-labelledby="titulo-sobre">
+    <div class="dialogo-topo">
+      <h2 id="titulo-sobre">Sobre este grafo</h2>
+      <button type="button" class="botao botao-icone" id="bt-fechar-sobre" aria-label="Fechar">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="dialogo-corpo">
+      <p>Cada ponto é um versículo, uma história, um livro, um tema ou uma pessoa. As linhas ligam um ponto ao outro, e cada ligação tem um motivo que aparece no painel.</p>
+      <h3>O que entrou</h3>
+      <p>Todo versículo da NVI com <em>perdão</em>, <em>perdoar</em> ou um derivado (perdoado, perdoador, imperdoável…), ou com <em>remissão</em>. As formas de <em>perder</em> ficam de fora. A busca foi feita por script no texto completo e achou <strong id="sobre-total"></strong> versículos.</p>
+      <p>Também entram <strong id="sobre-historias"></strong> histórias de perdão em que a palavra não aparece, como José e os irmãos e o filho que volta para casa. Elas têm outra cor e um resumo próprio, sempre com a referência.</p>
+      <h3>As ligações</h3>
+      <ul>
+        <li><strong>Livro, tema e pessoa</strong> agrupam as passagens. Os temas descrevem o que o texto diz, sem leitura doutrinária.</li>
+        <li><strong>Paralelo</strong>: o mesmo dito ou episódio em outro livro, como o Pai-nosso em Mateus e Lucas.</li>
+        <li><strong>Citação</strong>: um texto que cita outro, como Rm 4:7 citando Sl 32:1.</li>
+        <li><strong>Mesmo episódio</strong>: versículos da mesma cena, discurso ou oração.</li>
+      </ul>
+      <h3>Como usar</h3>
+      <p>Arraste o fundo para mover, use a roda ou a pinça para aproximar e arraste um ponto para soltá-lo. Passe o mouse (ou toque uma vez) para ver as ligações; clique (ou toque de novo) para abrir. Pelo teclado, a busca abre com <kbd>/</kbd>, as setas movem o grafo, <kbd>+</kbd> e <kbd>-</kbd> aproximam e afastam, <kbd>0</kbd> mostra tudo, e a lista de todos os pontos abre cada um. Cada ponto tem um link próprio, como <a href="#mt-6-14">#mt-6-14</a>.</p>
+      <h3>Texto e créditos</h3>
+      <p>Texto bíblico da Nova Versão Internacional (NVI), edição de 1993 e 2000, © Biblica, Inc. Os resumos, temas e ligações são deste site.</p>
+      <p>Feito com d3-force (licença ISC) e as fontes Literata e Atkinson Hyperlegible Next (SIL Open Font License), todos incluídos no site, sem serviço externo.</p>
+    </div>
+  </dialog>
+
+  <div class="visualmente-oculto" id="anuncio" role="status" aria-live="polite"></div>
+
+  <script src="assets/vendor/d3/d3-dispatch.min.js"></script>
+  <script src="assets/vendor/d3/d3-quadtree.min.js"></script>
+  <script src="assets/vendor/d3/d3-timer.min.js"></script>
+  <script src="assets/vendor/d3/d3-force.min.js"></script>
+  <script src="dados/versiculos.js"></script>
+  <script src="dados/curadoria.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
