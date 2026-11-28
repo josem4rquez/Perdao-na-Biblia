@@ -95,6 +95,7 @@ function main() {
   for (const e of C.episodios) for (const id of e.nos) ok(existe(id), `Episódio "${e.nome}" cita nó inexistente: ${id}.`);
   for (const p of C.paralelos) for (const [a, b] of p.pares) ok(versos.has(a) && versos.has(b), `Paralelo "${p.nome}" cita nó inexistente: ${a} / ${b}.`);
   for (const c of C.citacoes) ok(versos.has(c.de) && versos.has(c.para), `Citação cita nó inexistente: ${c.de} → ${c.para}.`);
+  for (const c of C.conclusoes || []) ok(versos.has(c.de) && versos.has(c.para), `Conclusão de citação cita nó inexistente: ${c.de} → ${c.para}.`);
   const usados = new Set([...Object.values(C.versiculos).flat(), ...C.historias.flatMap((h) => h.ligacoes)]);
   for (const t of temas) ok(usados.has(t), `Tema sem nenhum nó: ${t}.`);
   for (const p of pessoas) ok(usados.has(p), `Pessoa sem nenhum nó: ${p}.`);
@@ -128,6 +129,7 @@ function main() {
     ...C.episodios.map((e) => e.nome),
     ...C.paralelos.map((p) => p.nome),
     ...C.citacoes.map((c) => c.nota),
+    ...(C.conclusoes || []).map((c) => c.nota),
     ...LIVROS.map((l) => l[2]),
   ];
   const charsCuradoria = textosCuradoria.join(' ').length;
@@ -140,7 +142,7 @@ function main() {
   console.log(`Versículos no site (dados/versiculos.js): ${idsSite.length}`);
   console.log(`Diferenças de texto contra a fonte: ${diferencas}`);
   console.log(`Temas: ${temas.size} | Pessoas: ${pessoas.size} | Histórias: ${historias.size} | Livros com nós: ${new Set([...V.map((v) => v.l), ...C.historias.map((h) => LIVROS.findIndex((l) => l[0] === h.livro))]).size}`);
-  console.log(`Ligações: ${C.episodios.reduce((s, e) => s + e.nos.length - 1, 0)} de mesmo episódio, ${C.paralelos.reduce((s, p) => s + p.pares.length, 0)} de paralelo, ${C.citacoes.length} de citação`);
+  console.log(`Ligações: ${C.episodios.reduce((s, e) => s + e.nos.length - 1, 0)} de mesmo episódio, ${C.paralelos.reduce((s, p) => s + p.pares.length, 0)} de paralelo, ${C.citacoes.length} de citação, ${(C.conclusoes || []).length} de conclusão de citação`);
   console.log('Histórias sem a palavra:');
   linhasHistorias.forEach((l) => console.log('  ' + l));
   console.log(`Limite da Biblica: ${V.length} versículos citados (limite 500); maior fração de um livro: ${Math.max(...Object.entries(porLivro).map(([l, n]) => n / livros[l].chapters.reduce((s, c) => s + c.length, 0))).toFixed(3)}`);

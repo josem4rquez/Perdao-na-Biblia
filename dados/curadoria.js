@@ -1,6 +1,6 @@
 // Curadoria feita à mão: temas, pessoas, histórias sem a palavra e ligações entre passagens.
 // Os textos aqui são resumos próprios, curtos e descritivos, sempre com a referência.
-// Nenhuma ligação entre passagens existe sem motivo no texto: paralelo, citação ou mesmo episódio.
+// Nenhuma ligação entre passagens existe sem motivo no texto: paralelo, citação, conclusão de citação ou mesmo episódio.
 // O texto bíblico fica só em dados/versiculos.js (gerado por scripts/extrair-versiculos.js).
 window.PERDAO = window.PERDAO || {};
 window.PERDAO.curadoria = {
@@ -306,6 +306,11 @@ window.PERDAO.curadoria = {
     { de: 'nm-14-18', para: 'ex-34-7', nota: 'Moisés retoma o que Deus tinha declarado em Êx 34:6-7 (Nm 14:17).' },
     { de: 'rm-4-7', para: 'sl-32-1', nota: 'Paulo cita Davi: Rm 4:7-8 repete Sl 32:1-2 (Rm 4:6).' },
     { de: 'hb-8-12', para: 'jr-31-34', nota: 'Hb 8:8-12 cita Jr 31:31-34.' },
+  ],
+
+  // Conclusão de citação: "de" não cita "para", mas tira a conclusão de uma citação feita
+  // nos versículos vizinhos, que não são pontos do grafo (não têm a palavra perdão).
+  conclusoes: [
     { de: 'hb-10-18', para: 'jr-31-34', nota: 'Hb 10:16-17 cita Jr 31:33-34, e o versículo 18 tira a conclusão.' },
   ],
 };

@@ -35,10 +35,10 @@
   var SIMETRICOS = { paralelo: true, episodio: true };
   var GRUPOS_LINK = [
     ['livro', 'Livro'], ['tema', 'Temas'], ['pessoa', 'Pessoas'],
-    ['citacao', 'Cita'], ['paralelo', 'Paralelos'], ['episodio', 'Mesmo episódio']
+    ['citacao', 'Cita'], ['conclusao', 'Conclui a partir de'], ['paralelo', 'Paralelos'], ['episodio', 'Mesmo episódio']
   ];
   var GRUPOS_BACK = [
-    ['citacao', 'Citado por'], ['livro', 'Passagens deste livro'],
+    ['citacao', 'Citado por'], ['conclusao', 'Serve de base para'], ['livro', 'Passagens deste livro'],
     ['tema', 'Passagens com este tema'], ['pessoa', 'Passagens com esta pessoa']
   ];
 
@@ -127,6 +127,8 @@
     h.ligacoes.forEach(function (x) { ligar(h.id, x, x.charAt(0) === 't' ? 'tema' : 'pessoa'); });
   });
   C.citacoes.forEach(function (c) { ligar(c.de, c.para, 'citacao', c.nota); });
+  // Conclusão de citação (Hb 10:18): tipo próprio, para não aparecer como "Cita" / "Citado por".
+  (C.conclusoes || []).forEach(function (c) { ligar(c.de, c.para, 'conclusao', c.nota); });
   C.paralelos.forEach(function (p) {
     p.pares.forEach(function (par) { ligar(par[0], par[1], 'paralelo', p.nome); });
   });
@@ -365,7 +367,7 @@
     ctx.strokeStyle = cores.aresta;
     ctx.beginPath();
     ligVisiveis.forEach(function (l) {
-      if (SIMETRICOS[l.tipo] || l.tipo === 'citacao') return;
+      if (SIMETRICOS[l.tipo] || l.tipo === 'citacao' || l.tipo === 'conclusao') return;
       if (foco && (l.source === foco || l.target === foco)) return;
       ctx.moveTo(l.source.x, l.source.y); ctx.lineTo(l.target.x, l.target.y);
     });
@@ -374,7 +376,7 @@
     ctx.lineWidth = 1.4 / k;
     ctx.beginPath();
     ligVisiveis.forEach(function (l) {
-      if (!(SIMETRICOS[l.tipo] || l.tipo === 'citacao')) return;
+      if (!(SIMETRICOS[l.tipo] || l.tipo === 'citacao' || l.tipo === 'conclusao')) return;
       if (foco && (l.source === foco || l.target === foco)) return;
       ctx.moveTo(l.source.x, l.source.y); ctx.lineTo(l.target.x, l.target.y);
     });
@@ -454,8 +456,8 @@
   // ---------------------------------------------------------------------------
   // 5. Simulação de forças
   // ---------------------------------------------------------------------------
-  var DIST = { livro: 26, episodio: 18, paralelo: 42, citacao: 48, tema: 80, pessoa: 80 };
-  var FORCA = { livro: 0.55, episodio: 0.7, paralelo: 0.22, citacao: 0.18, tema: 0.045, pessoa: 0.05 };
+  var DIST = { livro: 26, episodio: 18, paralelo: 42, citacao: 48, conclusao: 48, tema: 80, pessoa: 80 };
+  var FORCA = { livro: 0.55, episodio: 0.7, paralelo: 0.22, citacao: 0.18, conclusao: 0.18, tema: 0.045, pessoa: 0.05 };
   var sim = window.d3.forceSimulation(visiveis)
     .force('link', window.d3.forceLink(ligVisiveis)
       .distance(function (l) { return DIST[l.tipo]; })
@@ -870,7 +872,7 @@
     var links = [], backs = [];
     GRUPOS_LINK.forEach(function (g) {
       var itens = [];
-      n.saida.forEach(function (l) { if (l.tipo === g[0]) itens.push({ no: l.target, nota: l.tipo === 'citacao' ? l.nota : '' }); });
+      n.saida.forEach(function (l) { if (l.tipo === g[0]) itens.push({ no: l.target, nota: l.tipo === 'citacao' || l.tipo === 'conclusao' ? l.nota : '' }); });
       if (SIMETRICOS[g[0]]) n.entrada.forEach(function (l) { if (l.tipo === g[0]) itens.push({ no: l.source }); });
       if (g[0] === 'episodio' || g[0] === 'paralelo') {
         // Agrupa por nome do episódio ou do paralelo.
@@ -890,7 +892,7 @@
     });
     GRUPOS_BACK.forEach(function (g) {
       var itens = [];
-      n.entrada.forEach(function (l) { if (l.tipo === g[0]) itens.push({ no: l.source, nota: l.tipo === 'citacao' ? l.nota : '' }); });
+      n.entrada.forEach(function (l) { if (l.tipo === g[0]) itens.push({ no: l.source, nota: l.tipo === 'citacao' || l.tipo === 'conclusao' ? l.nota : '' }); });
       backs.push({ nome: g[1], itens: itens.sort(ordenar) });
     });
     return { links: links, backs: backs };
