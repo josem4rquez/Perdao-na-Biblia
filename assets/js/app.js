@@ -182,6 +182,7 @@
     selecionado: null,     // nó com o painel aberto
     hover: null,           // nó sob o mouse
     toque: null,           // nó destacado pelo primeiro toque
+    seguir: null,          // celular: nó aberto que a câmera acompanha enquanto o layout assenta
     usuarioMexeu: false
   };
   var visiveis = nos.slice();
@@ -245,7 +246,7 @@
   var K_MIN = 0.12, K_MAX = 6;
   function limitarK(k) { return Math.max(K_MIN, Math.min(K_MAX, k)); }
 
-  function alvoAjuste(lista) {
+  function alvoAjuste(lista, kMax) {
     lista = lista && lista.length ? lista : visiveis;
     if (!lista.length) return { k: 1, x: largura / 2, y: altura / 2 };
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -262,9 +263,16 @@
     }
     var w = Math.max(40, a.x1 - a.x0 - margem * 2);
     var h = Math.max(40, a.y1 - a.y0 - margem * 2);
-    var k = limitarK(Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0), 2.4));
+    var k = limitarK(Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0), kMax || 2.4));
     var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     return { k: k, x: (a.x0 + a.x1) / 2 - cx * k, y: (a.y0 + a.y1) / 2 - cy * k };
+  }
+
+  // O nó e os vizinhos diretos visíveis, enquadrados juntos (celular, com a folha aberta).
+  function alvoSelecao(n) {
+    var grupo = [n];
+    n.vizinhos.forEach(function (id) { if (visivel.has(id)) grupo.push(porId[id]); });
+    return alvoAjuste(grupo, n.tipo === 'versiculo' ? 1.8 : 1.1);
   }
 
   var animCam = null;
@@ -542,14 +550,16 @@
     sim.tick();
     ticksDesdeReinicio++;
     var podeAjustar = !estado.usuarioMexeu && (!estado.selecionado || estado.local);
-    if (podeAjustar && ticksDesdeReinicio % 12 === 0 && sim.alpha() > 0.02) {
-      var alvo = alvoAjuste();
+    var seguindo = estado.seguir && estado.seguir === estado.selecionado;
+    if ((podeAjustar || seguindo) && !animCam && ticksDesdeReinicio % 12 === 0 && sim.alpha() > 0.02) {
+      var alvo = seguindo ? alvoSelecao(estado.seguir) : alvoAjuste();
       cam.k += (alvo.k - cam.k) * 0.25; cam.x += (alvo.x - cam.x) * 0.25; cam.y += (alvo.y - cam.y) * 0.25;
     }
     desenhar();
     if (sim.alpha() < sim.alphaMin() && !arrasteNo) {
       simRodando = false;
-      if (!estado.usuarioMexeu && (!estado.selecionado || estado.local)) ajustarTela(true);
+      if (seguindo) moverCamera(alvoSelecao(estado.seguir), true);
+      else if (!estado.usuarioMexeu && (!estado.selecionado || estado.local)) ajustarTela(true);
       return;
     }
     requestAnimationFrame(laco);
@@ -810,6 +820,8 @@
     if (n) irPara(n, { centralizar: false });
   }
 
+  // Qualquer gesto no grafo devolve a câmera ao usuário (para de acompanhar o nó aberto).
+  canvas.addEventListener('pointerdown', function () { estado.seguir = null; });
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
     var p = pontoLocal(e);
@@ -822,6 +834,7 @@
 
   // Botões de zoom (caminho sem gesto).
   function zoomCentro(f) {
+    estado.seguir = null;
     var a = areaUtil();
     estado.usuarioMexeu = true;
     var cx = (a.x0 + a.x1) / 2, cy = (a.y0 + a.y1) / 2;
@@ -831,7 +844,7 @@
   }
   $('bt-aproximar').addEventListener('click', function () { zoomCentro(1.5); });
   $('bt-afastar').addEventListener('click', function () { zoomCentro(1 / 1.5); });
-  $('bt-ajustar').addEventListener('click', function () { estado.usuarioMexeu = false; ajustarTela(true); });
+  $('bt-ajustar').addEventListener('click', function () { estado.seguir = null; estado.usuarioMexeu = false; ajustarTela(true); });
 
   // ---------------------------------------------------------------------------
   // 8. Painel do nó
@@ -995,6 +1008,7 @@
     });
     var btMostrar = el('button', { type: 'button', classe: 'botao' }, ['Mostrar no grafo']);
     btMostrar.addEventListener('click', function () {
+      estado.seguir = null;
       estado.usuarioMexeu = true;
       centralizar(n, 1.7, true);
       if (mmCelular.matches) painel.classList.remove('expandido');
@@ -1024,6 +1038,7 @@
   }
 
   function fecharPainel(restaurarFoco) {
+    estado.seguir = null;
     if (painel.hidden) return;
     painel.hidden = true;
     palco.classList.remove('com-painel');
@@ -1064,6 +1079,15 @@
     if (mmCelular.matches) { fecharGaveta('filtros', false); fecharGaveta('lista', false); }
     abrirPainel(n, opcoes.focar !== false);
     requestAnimationFrame(function () {
+      if (mmCelular.matches) {
+        // Celular: a folha cobre o pé do grafo. Enquadra o ponto e os vizinhos diretos
+        // na área acima dela, por qualquer caminho de abertura (#, busca, lista ou toque).
+        // Enquanto o layout assenta, a câmera continua acompanhando (laco), até o usuário mexer.
+        estado.usuarioMexeu = true;
+        estado.seguir = n;
+        moverCamera(alvoSelecao(n), true);
+        return;
+      }
       if (opcoes.centralizar !== false) {
         estado.usuarioMexeu = true;
         centralizar(n, n.tipo === 'versiculo' ? 1.8 : 1.1, true);
@@ -1498,6 +1522,7 @@
     var passo = 80;
     var mov = { ArrowLeft: [passo, 0], ArrowRight: [-passo, 0], ArrowUp: [0, passo], ArrowDown: [0, -passo] }[e.key];
     if (mov) {
+      estado.seguir = null;
       e.preventDefault();
       estado.usuarioMexeu = true;
       moverCamera({ k: cam.k, x: cam.x + mov[0], y: cam.y + mov[1] }, true);
