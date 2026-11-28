@@ -424,30 +424,83 @@
     ['faixa-local', 'dica', 'vazio', 'filtros', 'lista', 'resultados'].forEach(function (id) { add($(id)); });
     return { livre: livre, cobre: cobre };
   }
+  // Raio do ponto na tela, com o anel das histórias, ou o anel de seleção do ponto aberto ou destacado.
+  function raioNaTela(n, foco) {
+    var anel = TIPOS[n.tipo].forma === 'anel';
+    if (n === estado.selecionado || n === foco) return (n.r + (anel ? 6 : 4)) * cam.k + 2;
+    return (n.r + (anel ? 3 : 0)) * cam.k;
+  }
+  // Posições tentadas, em ordem: abaixo, acima, à direita, à esquerda e as quatro diagonais,
+  // coladas no ponto; depois as quatro primeiras um pouco mais afastadas (+14 px).
+  var POSICOES_ROTULO = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0],
+    [0, 1, 14], [0, -1, 14], [1, 0, 14], [-1, 0, 14]];
+  function cobreCirculo(caixa, c) {
+    var x = Math.max(caixa.x0, Math.min(c.x, caixa.x1)), y = Math.max(caixa.y0, Math.min(c.y, caixa.y1));
+    return (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y) < c.r * c.r;
+  }
   function porRotulos(foco) {
     var k = cam.k;
     var area = areaRotulos();
+    var l = area.livre;
     var ocupado = area.cobre;
     var postos = [];
     var vistos = new Set();
+    // Pontos acesos (opacidade cheia) também são obstáculos: todos, sem destaque; com destaque,
+    // o ponto, os vizinhos e o ponto aberto. Ficam numa grade de 48 px para a consulta ser rápida.
+    var CEL = 48, grade = new Map();
+    visiveis.forEach(function (n) {
+      if (foco && n !== foco && n !== estado.selecionado && !foco.vizinhos.has(n.id)) return;
+      var x = n.x * k + cam.x, y = n.y * k + cam.y, r = raioNaTela(n, foco) + 1.5;
+      if (x + r < l.x0 || x - r > l.x1 || y + r < l.y0 || y - r > l.y1) return;
+      var c = { n: n, x: x, y: y, r: r };
+      for (var gx = Math.floor((x - r) / CEL); gx <= Math.floor((x + r) / CEL); gx++) {
+        for (var gy = Math.floor((y - r) / CEL); gy <= Math.floor((y + r) / CEL); gy++) {
+          var ch = gx * 100003 + gy, lista = grade.get(ch);
+          if (!lista) grade.set(ch, lista = []);
+          lista.push(c);
+        }
+      }
+    });
+    function cobrePonto(caixa, proprio) {
+      for (var gx = Math.floor(caixa.x0 / CEL); gx <= Math.floor(caixa.x1 / CEL); gx++) {
+        for (var gy = Math.floor(caixa.y0 / CEL); gy <= Math.floor(caixa.y1 / CEL); gy++) {
+          var lista = grade.get(gx * 100003 + gy);
+          if (!lista) continue;
+          for (var i = 0; i < lista.length; i++) if (lista[i].n !== proprio && cobreCirculo(caixa, lista[i])) return true;
+        }
+      }
+      return false;
+    }
+    // Tenta as posições em ordem e fica com a primeira que cabe inteira na área livre, sem cobrir
+    // controles, rótulos já postos nem pontos acesos. Se nenhuma couber, o rótulo é omitido.
     function por(n, destaque) {
       if (!n || vistos.has(n.id) || !visivel.has(n.id)) return;
       vistos.add(n.id);
-      var w = larguraRotulo(n);
-      var alto = FONTES_ROTULO[n.tipo][1];
-      var x = n.x * k + cam.x;
-      var y = (n.y + n.r) * k + cam.y + (TIPOS[n.tipo].forma === 'anel' ? 7 : 4);
-      var caixa = { x0: x - w / 2 - 2, y0: y - 1, x1: x + w / 2 + 2, y1: y + alto + 2 };
-      var l = area.livre;
-      if (caixa.x0 < l.x0 || caixa.x1 > l.x1 || caixa.y0 < l.y0 || caixa.y1 > l.y1) return;
-      for (var i = 0; i < ocupado.length; i++) if (cruzaCaixa(caixa, ocupado[i])) return;
-      ocupado.push(caixa);
-      postos.push({ n: n, x: x, y: y, destaque: destaque });
+      var w = larguraRotulo(n), alto = FONTES_ROTULO[n.tipo][1];
+      var cx = n.x * k + cam.x, cy = n.y * k + cam.y, r = raioNaTela(n, foco), g = 4;
+      for (var p = 0; p < POSICOES_ROTULO.length; p++) {
+        var dx = POSICOES_ROTULO[p][0], dy = POSICOES_ROTULO[p][1];
+        var d = (dx !== 0 && dy !== 0 ? r * 0.72 : r) + POSICOES_ROTULO[p][2];
+        var x = dx === 0 ? cx - w / 2 : dx > 0 ? cx + d + g : cx - d - g - w;   // canto superior esquerdo do texto
+        var y = dy === 0 ? cy - alto / 2 : dy > 0 ? cy + d + g : cy - d - g - alto;
+        var caixa = { x0: x - 2, y0: y - 1, x1: x + w + 2, y1: y + alto + 2 };
+        if (caixa.x0 < l.x0 || caixa.x1 > l.x1 || caixa.y0 < l.y0 || caixa.y1 > l.y1) continue;
+        var livre = true;
+        for (var i = 0; i < ocupado.length && livre; i++) if (cruzaCaixa(caixa, ocupado[i])) livre = false;
+        if (!livre || cobrePonto(caixa, n)) continue;
+        ocupado.push(caixa);
+        postos.push({ n: n, x: x, y: y, destaque: destaque });
+        return;
+      }
     }
     por(estado.selecionado, true);
     if (foco) {
       por(foco, true);
-      ordemRotulos.forEach(function (n) { if (foco.vizinhos.has(n.id)) por(n, true); });
+      // Vizinhos do ponto aberto ou destacado: os rótulos mais longos primeiro (têm menos posições
+      // que cabem); os curtos se encaixam ao redor deles.
+      ordemRotulos.filter(function (n) { return foco.vizinhos.has(n.id); })
+        .sort(function (a, b) { return larguraRotulo(b) - larguraRotulo(a); })
+        .forEach(function (n) { por(n, true); });
     } else {
       var todos = estado.local && visiveis.length <= 60;
       ordemRotulos.forEach(function (n) { if (todos || rotuloPeloZoom(n)) por(n, false); });
@@ -532,9 +585,9 @@
       ctx.stroke();
     });
 
-    // Rótulos, em pixels de tela, com opacidade cheia (veja porRotulos).
+    // Rótulos, em pixels de tela, com opacidade cheia (veja porRotulos); x e y são o canto do texto.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.lineJoin = 'round';
     ctx.globalAlpha = 1;
