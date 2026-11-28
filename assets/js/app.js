@@ -1402,12 +1402,24 @@
     if (m && !m[2]) {
       var lv = livroExato(m[1]);
       if (lv >= 0) {
-        // O livro e as passagens dele, sem os resultados que só casam com pedaços da busca.
-        // Um ponto com o mesmo nome (ex.: a pessoa Oseias) entra no fim.
+        // O livro e as passagens dele vêm primeiro. Um ponto com o mesmo nome (ex.: a pessoa
+        // Oseias) entra logo depois.
         var doLivro = nos.filter(function (n) { return n.l === lv; }).sort(function (a, b) { return a.ordem - b.ordem; });
         var mesmoNome = nos.filter(function (n) { return n.l !== lv && normalizar(n.rotulo) === normalizar(q); });
         var lista = doLivro.concat(mesmoNome);
-        return { itens: lista.slice(0, 30), nota: lista.length ? '' : LIVROS[lv][2] + ' não tem passagens sobre perdão neste grafo.' };
+        // Número na frente ("1 jo", "2 sm") ou nome por extenso ("lucas", "jó"): é uma referência
+        // clara, então vem só o livro. Abreviação solta ("na", "os", "mt") também pode ser palavra:
+        // depois do livro vêm os resultados por palavra, sem repetir.
+        var cru = m[1].toLowerCase().replace(/\s+/g, '');
+        var explicita = /^[1-3]/.test(cru) || cru === 'jó' || cru === 'job' ||
+          normalizar(cru) === normalizar(LIVROS[lv][2]).replace(/\s+/g, '');
+        if (explicita) {
+          return { itens: lista.slice(0, 30), nota: lista.length ? '' : LIVROS[lv][2] + ' não tem passagens sobre perdão neste grafo.' };
+        }
+        // Na abreviação, o "mesmo nome" fica com a busca por palavra (ex.: "jo" também acha Jó).
+        var ja = new Set(doLivro.map(function (n) { return n.id; }));
+        var juntos = doLivro.concat(buscarPalavra(q).filter(function (n) { return !ja.has(n.id); }));
+        return { itens: juntos.slice(0, 30), nota: juntos.length > 30 ? 'Mostrando 30 de ' + juntos.length + '. Refine a busca.' : '' };
       }
     }
     if (m && m[2]) {
@@ -1429,6 +1441,12 @@
         return { itens: itens.slice(0, 30), nota: nota };
       }
     }
+    var res = buscarPalavra(q);
+    return { itens: res.slice(0, 30), nota: res.length > 30 ? 'Mostrando 30 de ' + res.length + '. Refine a busca.' : '' };
+  }
+
+  // Busca por palavra: todos os pontos que têm todos os termos, os de rótulo mais parecido primeiro.
+  function buscarPalavra(q) {
     var termos = normalizar(q).split(/\s+/).filter(Boolean);
     var res = [];
     nos.forEach(function (n) {
@@ -1439,7 +1457,7 @@
       res.push({ n: n, peso: peso });
     });
     res.sort(function (a, b) { return a.peso - b.peso || a.n.ordem - b.n.ordem; });
-    return { itens: res.slice(0, 30).map(function (r) { return r.n; }), nota: res.length > 30 ? 'Mostrando 30 de ' + res.length + '. Refine a busca.' : '' };
+    return res.map(function (r) { return r.n; });
   }
 
   function mostrarResultados() {
@@ -1449,7 +1467,7 @@
     resultados.textContent = '';
     if (!busca.value.trim()) { fecharResultados(); return; }
     if (r.nota) resultados.appendChild(el('li', { classe: 'r-vazio', role: 'presentation', texto: r.nota }));
-    if (!achados.length) {
+    if (!achados.length && !r.nota) {
       resultados.appendChild(el('li', { classe: 'r-vazio', role: 'presentation', texto: 'Nada encontrado para “' + busca.value.trim() + '”. Tente uma referência, como Mt 6:14, ou outra palavra.' }));
     }
     achados.forEach(function (n, i) {
