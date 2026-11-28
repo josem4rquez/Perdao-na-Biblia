@@ -44,7 +44,7 @@ window.PERDAO.curadoria = {
     },
     {
       id: 'h-jose-irmaos', titulo: 'José se revela aos irmãos', livro: 'gn', cap: 45, de: 1, ate: 15,
-      resumo: 'José, vendido pelos irmãos (Gn 37:28), diz quem é, pede que não se culpem por isso e abraça e beija todos eles, chorando (Gn 45:4-5, 14-15).',
+      resumo: 'José, vendido pelos irmãos (Gn 37:28), diz quem é e pede que não se culpem por isso. Abraça Benjamim, que também o abraça, e depois beija todos os irmãos, chorando com eles (Gn 45:4-5, 14-15).',
       motivo: 'José recebe os irmãos que o venderam sem acusá-los; a palavra perdão só aparece depois, em Gn 50:17.',
       ligacoes: ['t-reconciliacao', 't-proximo', 'p-jose'],
     },
@@ -104,14 +104,14 @@ window.PERDAO.curadoria = {
     },
     {
       id: 'h-estevao', titulo: 'Estêvão ora pelos que o apedrejam', livro: 'at', cap: 7, de: 54, ate: 60,
-      resumo: 'Enquanto é apedrejado, Estêvão pede a Deus que não considere culpados os que o matam (At 7:60). As testemunhas deixam os mantos aos pés de Saulo, depois chamado Paulo (At 7:58; 13:9).',
-      motivo: 'Um pedido a Deus em favor de quem o está matando.',
+      resumo: 'Enquanto é apedrejado, Estêvão ora ao “Senhor Jesus” e depois pede ao “Senhor” que não considere culpados os que o matam (At 7:59-60). As testemunhas deixam os mantos aos pés de Saulo, depois chamado Paulo (At 7:58; 13:9).',
+      motivo: 'Um pedido ao Senhor em favor de quem o está matando.',
       ligacoes: ['t-pedidos', 't-proximo', 'p-paulo'],
     },
     {
       id: 'h-filemom', titulo: 'Paulo pede por Onésimo', livro: 'fm', cap: 1, de: 8, ate: 21,
       resumo: 'Paulo manda Onésimo de volta a Filemom e pede que ele seja recebido como irmão, não mais como escravo; se Onésimo deve algo, Paulo diz que paga (Fm 1:16-19).',
-      motivo: 'Um pedido para receber de volta quem causou prejuízo, com a dívida assumida por outro.',
+      motivo: 'Um pedido para receber de volta alguém que talvez tenha causado prejuízo ou deva algo; Paulo diz que ele mesmo paga (Fm 1:18-19).',
       ligacoes: ['t-reconciliacao', 't-proximo', 't-dividas', 'p-paulo'],
     },
   ],
